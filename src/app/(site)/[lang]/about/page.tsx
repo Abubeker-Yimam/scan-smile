@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { dictionary } from "@/lib/dictionaries";
-import { fill, isLocale, localeAlternates } from "@/lib/i18n";
+import { fill, isLocale } from "@/lib/i18n";
+import { pageMetadata } from "@/lib/seo";
 import { ABOUT, CONTACT } from "@/lib/site";
 import type { LangParams } from "../layout";
 
@@ -10,11 +11,12 @@ export async function generateMetadata({ params }: LangParams): Promise<Metadata
   const { lang } = await params;
   if (!isLocale(lang)) return {};
   const d = dictionary(lang);
-  return {
+  return pageMetadata({
+    lang,
+    path: "/about",
     title: d.about.metaTitle,
     description: d.about.metaDescription,
-    alternates: localeAlternates("/about"),
-  };
+  });
 }
 
 /**

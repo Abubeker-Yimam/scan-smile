@@ -1,7 +1,13 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
+import { DEMO_REFUSAL, isDemoEvent } from "@/lib/demo";
+import { PUBLIC_MEDIA_SELECT } from "@/lib/media";
 import { saveGuestMedia, UploadError } from "@/lib/uploads";
-import { GUEST_MEDIA_MAX_VIDEO_DURATION_SECONDS } from "@/lib/upload-limits";
+import { confirmVideoUpload } from "@/lib/direct-upload";
+import {
+  GUEST_MEDIA_MAX_BYTES,
+  GUEST_MEDIA_MAX_VIDEO_DURATION_SECONDS,
+} from "@/lib/upload-limits";
 
 export const dynamic = "force-dynamic";
 
@@ -32,17 +38,7 @@ export async function GET(
         eventId,
         ...(guestId ? { guestId } : {}),
       },
-      include: {
-        guest: {
-          select: {
-            id: true,
-            name: true,
-            honorific: true,
-            code: true,
-            tableName: true,
-          },
-        },
-      },
+      select: PUBLIC_MEDIA_SELECT,
       orderBy: { createdAt: "desc" },
     });
 
@@ -58,7 +54,16 @@ export async function GET(
 
 /**
  * POST /api/events/[id]/media
- * Direct multipart upload endpoint for attendees capturing photos and short videos.
+ *
+ * Records one photo or clip a guest captured. Two shapes:
+ *
+ *   multipart/form-data  { file, guestId?, caption?, duration? }
+ *     The file travels through the app. Used for photos (re-encoded here) and
+ *     for videos when storage is local disk.
+ *
+ *   application/json     { key, token, guestId?, caption?, duration? }
+ *     A video already PUT straight to storage with a URL from ./signed-url.
+ *     Only the key is sent; it is verified in storage before being recorded.
  */
 export async function POST(
   request: Request,
@@ -75,17 +80,20 @@ export async function POST(
     if (!event) {
       return NextResponse.json({ error: "Event not found." }, { status: 404 });
     }
+    if (await isDemoEvent(eventId)) {
+      return NextResponse.json(DEMO_REFUSAL, { status: 403 });
+    }
 
-    const form = await request.formData();
-    const file = form.get("file");
-    const guestIdOrCode = (form.get("guestId") as string | null)?.trim() || null;
-    const caption = (form.get("caption") as string | null)?.trim() || null;
-    const rawDuration = form.get("duration");
-    const parsed = rawDuration ? parseFloat(String(rawDuration)) : null;
-    const duration =
-      parsed !== null && isFinite(parsed) && !isNaN(parsed) && parsed > 0
-        ? parsed
-        : null;
+    const isJson = (request.headers.get("content-type") ?? "").includes("application/json");
+    const fields: Record<string, unknown> = isJson
+      ? ((await request.json().catch(() => null)) ?? {})
+      : Object.fromEntries((await request.formData()).entries());
+
+    const text = (value: unknown) => (typeof value === "string" ? value.trim() : "") || null;
+    const guestIdOrCode = text(fields.guestId);
+    const caption = text(fields.caption);
+    const parsed = fields.duration != null ? parseFloat(String(fields.duration)) : null;
+    const duration = parsed !== null && Number.isFinite(parsed) && parsed > 0 ? parsed : null;
 
     if (duration !== null && duration > GUEST_MEDIA_MAX_VIDEO_DURATION_SECONDS + 2) {
       return NextResponse.json(
@@ -111,10 +119,18 @@ export async function POST(
       }
     }
 
-    // Store media securely
-    const saved = await saveGuestMedia(file);
+    const saved = isJson
+      ? {
+          mediaType: "video" as const,
+          ...(await confirmVideoUpload(
+            { kind: "event", eventId },
+            String(fields.key ?? ""),
+            String(fields.token ?? ""),
+            GUEST_MEDIA_MAX_BYTES
+          )),
+        }
+      : await saveGuestMedia((fields.file as FormDataEntryValue | undefined) ?? null);
 
-    // Record in database
     const record = await db.eventMedia.create({
       data: {
         eventId,
@@ -124,19 +140,9 @@ export async function POST(
         caption: caption ? caption.slice(0, 500) : null,
         mimeType: saved.mimeType,
         fileSize: saved.fileSize,
-        duration: duration !== null && !isNaN(duration) ? duration : null,
+        duration,
       },
-      include: {
-        guest: {
-          select: {
-            id: true,
-            name: true,
-            honorific: true,
-            code: true,
-            tableName: true,
-          },
-        },
-      },
+      select: PUBLIC_MEDIA_SELECT,
     });
 
     return NextResponse.json({ ok: true, media: record }, { status: 201 });
@@ -144,10 +150,11 @@ export async function POST(
     if (error instanceof UploadError) {
       return NextResponse.json({ error: error.message }, { status: 400 });
     }
+    // Logged in full, but never echoed: a raw error can carry a bucket name,
+    // an endpoint or a database message that a guest has no use for.
     console.error("Media upload error:", error);
-    const message = error instanceof Error ? error.message : "Upload failed due to a server error. Please try again.";
     return NextResponse.json(
-      { error: message },
+      { error: "Upload failed due to a server error. Please try again." },
       { status: 500 }
     );
   }

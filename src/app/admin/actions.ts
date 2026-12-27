@@ -4,7 +4,9 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import { generateCode } from "@/lib/codes";
+import { confirmVideoUpload } from "@/lib/direct-upload";
 import { parseThreads } from "@/lib/events";
+import { VIDEO_MAX_BYTES } from "@/lib/upload-limits";
 import { deleteUpload, deleteUploads, saveImage, saveVideo, UploadError } from "@/lib/uploads";
 
 export type ActionState = { error?: string; ok?: string };
@@ -277,10 +279,22 @@ export async function updateGuest(_prev: ActionState, form: FormData): Promise<A
   // Deduplicate maintaining input order
   const distinctVideoLinks = Array.from(new Set(videoUrlEntries));
 
-  // Process optional direct video upload
+  // Process optional video upload. On S3 storage the browser has already PUT
+  // the file straight to the bucket (Vercel would refuse it here past 4.5MB)
+  // and sends only its key and token; otherwise the file is in the form.
   let uploadedVideoUrl: string | null = null;
   try {
-    uploadedVideoUrl = await saveVideo(form.get("video"));
+    const directKey = optional(form, "videoKey");
+    uploadedVideoUrl = directKey
+      ? (
+          await confirmVideoUpload(
+            { kind: "admin" },
+            directKey,
+            optional(form, "videoToken") ?? "",
+            VIDEO_MAX_BYTES
+          )
+        ).url
+      : await saveVideo(form.get("video"));
   } catch (error) {
     if (error instanceof UploadError) return { error: error.message };
     throw error;
@@ -298,8 +312,10 @@ export async function updateGuest(_prev: ActionState, form: FormData): Promise<A
 
   let allVideoUrls = existingAllVideos;
   if (hasVideoSubmission) {
+    // Deduplicated: a form saved twice after a direct upload sends the same key
+    // again, and the clip should appear once.
     allVideoUrls = uploadedVideoUrl
-      ? [uploadedVideoUrl, ...distinctVideoLinks]
+      ? [uploadedVideoUrl, ...distinctVideoLinks.filter((url) => url !== uploadedVideoUrl)]
       : distinctVideoLinks;
   }
 

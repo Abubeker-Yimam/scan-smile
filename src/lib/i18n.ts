@@ -66,21 +66,6 @@ export function preferredLocale(cookie: string | undefined, acceptLanguage: stri
  */
 export const fill = (template: string, value: string) => template.replace("{v}", value);
 
-/**
- * The `hreflang` block for one page, in all three languages.
- *
- * Without it a search engine treats `/en/about`, `/am/about` and `/om/about`
- * as three unrelated pages competing with each other, rather than one page a
- * reader should be sent to in their own language.
- */
-export function localeAlternates(path: string) {
-  return {
-    languages: Object.fromEntries(
-      LOCALES.map((locale) => [locale, `/${locale}${path}`])
-    ) as Record<Locale, string>,
-  };
-}
-
 /** `/am/about` → `/om/about`, keeping the reader on the page they were reading. */
 export function pathInLocale(pathname: string, locale: Locale): string {
   const segments = pathname.split("/").filter(Boolean);

@@ -2,7 +2,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { dictionary } from "@/lib/dictionaries";
-import { fill, isLocale, localeAlternates } from "@/lib/i18n";
+import { fill, isLocale } from "@/lib/i18n";
+import { faqJsonLd, pageMetadata } from "@/lib/seo";
+import { JsonLd } from "@/components/json-ld";
 import { CONTACT } from "@/lib/site";
 import type { LangParams } from "../layout";
 
@@ -10,11 +12,12 @@ export async function generateMetadata({ params }: LangParams): Promise<Metadata
   const { lang } = await params;
   if (!isLocale(lang)) return {};
   const d = dictionary(lang);
-  return {
+  return pageMetadata({
+    lang,
+    path: "/how-it-works",
     title: d.howItWorks.metaTitle,
     description: d.howItWorks.metaDescription,
-    alternates: localeAlternates("/how-it-works"),
-  };
+  });
 }
 
 export default async function HowItWorksPage({ params }: LangParams) {
@@ -26,6 +29,7 @@ export default async function HowItWorksPage({ params }: LangParams) {
 
   return (
     <main className="mx-auto max-w-[64rem] px-5 py-10 sm:px-6 sm:py-20">
+      <JsonLd data={faqJsonLd(t.faq)} />
       <header className="max-w-[38rem]">
         <p className="font-mono text-[0.62rem] tracking-[0.2em] text-gold uppercase">{t.eyebrow}</p>
         <h1

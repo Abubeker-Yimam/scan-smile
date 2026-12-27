@@ -27,3 +27,18 @@ export async function adminToken(): Promise<string | null> {
     .map((b) => b.toString(16).padStart(2, "0"))
     .join("");
 }
+
+/**
+ * Whether a request carries a valid dashboard session.
+ *
+ * Middleware only guards pages under /admin. API routes that change data on a
+ * host's behalf live under /api, outside that matcher, so each one has to ask
+ * this itself.
+ */
+export async function isAdminRequest(request: {
+  cookies: { get(name: string): { value: string } | undefined };
+}): Promise<boolean> {
+  const expected = await adminToken();
+  const token = request.cookies.get(ADMIN_COOKIE)?.value;
+  return Boolean(expected && token === expected);
+}

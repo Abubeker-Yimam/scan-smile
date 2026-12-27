@@ -24,7 +24,6 @@ export interface EventMediaRecord {
   guest?: {
     name: string;
     honorific?: string | null;
-    code: string;
     tableName?: string | null;
   } | null;
 }
@@ -478,7 +477,70 @@ export function MediaCaptureModal({
     if (fileInputRef.current) fileInputRef.current.value = "";
   };
 
-  // Confirm and Upload with XMLHttpRequest progress tracking
+  /**
+   * Sends one request with upload progress, through the cancellable xhrRef.
+   * Resolves with the status and body for any HTTP answer; rejects only when
+   * the request never got one (network drop, timeout, or the guest cancelled).
+   */
+  const sendWithProgress = (
+    method: "POST" | "PUT",
+    url: string,
+    body: XMLHttpRequestBodyInit,
+    headers: Record<string, string> = {}
+  ) =>
+    new Promise<{ status: number; text: string }>((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      xhrRef.current = xhr;
+
+      xhr.upload.onprogress = (event) => {
+        if (!event.lengthComputable) return;
+        const percent = Math.min(99, Math.round((event.loaded / event.total) * 100));
+        setUploadProgress(percent);
+        setBytesUploaded(event.loaded);
+        setTotalBytes(event.total);
+        if (percent >= 99) setUploadStage("processing");
+      };
+      xhr.onload = () => resolve({ status: xhr.status, text: xhr.responseText });
+      xhr.onerror = () =>
+        reject(new Error("Network connection interrupted. Check your link and tap Retry."));
+      xhr.ontimeout = () => reject(new Error("Upload timed out. Tap Retry to send again."));
+      xhr.onabort = () => reject(new Error("aborted"));
+
+      xhr.open(method, url);
+      for (const [name, value] of Object.entries(headers)) xhr.setRequestHeader(name, value);
+      xhr.send(body);
+    });
+
+  /** Reads the app's `{ ok, media } | { error }` answer into the modal's state. */
+  const finishWith = (status: number, text: string) => {
+    let res: { ok?: boolean; media?: EventMediaRecord; error?: string } | null = null;
+    try {
+      res = JSON.parse(text);
+    } catch {
+      // Not JSON: a platform error page rather than an answer from the app.
+    }
+    if (status >= 200 && status < 300 && res?.ok && res.media) {
+      setUploadStage("success");
+      setUploadProgress(100);
+      setCompletedMedia(res.media);
+      onSuccess?.(res.media);
+      return;
+    }
+    setUploadStage("error");
+    setUploadError(
+      res?.error ||
+        (status === 413
+          ? "That file is too large to send. Try a shorter clip."
+          : `Upload failed with status ${status}. Please try again.`)
+    );
+  };
+
+  // Confirm and upload, with progress.
+  //
+  // Photos are shrunk here and posted to the app, which re-encodes them.
+  // Videos cannot be shrunk in the browser and are usually past the 4.5MB a
+  // Vercel function accepts, so they go straight to storage on a presigned URL
+  // and only their key is posted to the app afterwards.
   const handleConfirmUpload = async () => {
     if (!stagedFile || isUploading) return;
 
@@ -486,91 +548,92 @@ export function MediaCaptureModal({
     setUploadError(null);
     setUploadProgress(5);
 
-    let fileToUpload: Blob = stagedFile;
+    const mediaUrl = `/api/events/${encodeURIComponent(eventId)}/media`;
+    const durationField =
+      stagedDuration !== null && isFinite(stagedDuration) && stagedDuration > 0
+        ? Math.round(stagedDuration * 10) / 10
+        : null;
 
-    // Compress photo client-side if it's an image to avoid Vercel 4.5MB payload limit
-    if (stagedMediaType === "photo") {
-      try {
-        fileToUpload = await compressImageClient(stagedFile);
-      } catch (err) {
-        console.warn("Client compression error, proceeding with original:", err);
-      }
-    }
-
-    // Prepare FormData
-    const formData = new FormData();
-    const fileName =
-      stagedMediaType === "photo"
-        ? `moment-${Date.now()}.webp`
-        : `clip-${Date.now()}.${fileToUpload.type.includes("mp4") ? "mp4" : "webm"}`;
-
-    formData.append("file", fileToUpload, fileName);
-    formData.append("mediaType", stagedMediaType);
-    if (guestId) formData.append("guestId", guestId);
-    if (caption) formData.append("caption", caption);
-    if (stagedDuration !== null && isFinite(stagedDuration) && stagedDuration > 0) {
-      formData.append("duration", String(Math.round(stagedDuration * 10) / 10));
-    }
-
-    setUploadStage("uploading");
-    setTotalBytes(fileToUpload.size);
-    setBytesUploaded(0);
-
-    const xhr = new XMLHttpRequest();
-    xhrRef.current = xhr;
-
-    xhr.upload.onprogress = (event) => {
-      if (event.lengthComputable) {
-        const percent = Math.min(99, Math.round((event.loaded / event.total) * 100));
-        setUploadProgress(percent);
-        setBytesUploaded(event.loaded);
-        setTotalBytes(event.total);
-        if (percent >= 99) {
-          setUploadStage("processing");
-        }
-      }
-    };
-
-    xhr.onload = () => {
-      if (xhr.status >= 200 && xhr.status < 300) {
-        try {
-          const res = JSON.parse(xhr.responseText);
-          if (res.ok && res.media) {
-            setUploadStage("success");
-            setUploadProgress(100);
-            setCompletedMedia(res.media);
-            onSuccess?.(res.media);
-          } else {
-            setUploadStage("error");
-            setUploadError(res.error || "Upload failed. Please try again.");
-          }
-        } catch {
+    try {
+      if (stagedMediaType === "video") {
+        const contentType = (stagedFile.type || "video/mp4").split(";")[0].trim().toLowerCase();
+        const issueRes = await fetch(`${mediaUrl}/signed-url`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ contentType, size: stagedFile.size }),
+        });
+        const issued = await issueRes.json().catch(() => null);
+        if (!issueRes.ok || !issued?.ok) {
           setUploadStage("error");
-          setUploadError("Unexpected server response. Please try again.");
+          setUploadError(issued?.error || "Could not prepare the upload. Please try again.");
+          return;
         }
-      } else {
-        try {
-          const res = JSON.parse(xhr.responseText);
-          setUploadError(res.error || `Server error (${xhr.status}).`);
-        } catch {
-          setUploadError(`Upload failed with status ${xhr.status}.`);
+
+        if (issued.strategy === "presigned-put") {
+          setUploadStage("uploading");
+          setTotalBytes(stagedFile.size);
+          setBytesUploaded(0);
+
+          const put = await sendWithProgress("PUT", issued.uploadUrl, stagedFile, issued.headers);
+          if (put.status < 200 || put.status >= 300) {
+            setUploadStage("error");
+            setUploadError(`Storage refused the upload (${put.status}). Please try again.`);
+            return;
+          }
+
+          setUploadStage("processing");
+          const confirm = await fetch(mediaUrl, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              key: issued.key,
+              token: issued.token,
+              guestId: guestId ?? null,
+              caption: caption || null,
+              duration: durationField,
+            }),
+          });
+          finishWith(confirm.status, await confirm.text());
+          return;
         }
-        setUploadStage("error");
+        // "direct-multipart": local storage, nothing to presign. Fall through.
       }
-    };
 
-    xhr.onerror = () => {
+      let fileToUpload: Blob = stagedFile;
+      if (stagedMediaType === "photo") {
+        try {
+          fileToUpload = await compressImageClient(stagedFile);
+        } catch (err) {
+          console.warn("Client compression error, proceeding with original:", err);
+        }
+      }
+
+      const formData = new FormData();
+      const fileName =
+        stagedMediaType === "photo"
+          ? `moment-${Date.now()}.webp`
+          : `clip-${Date.now()}.${fileToUpload.type.includes("mp4") ? "mp4" : "webm"}`;
+
+      formData.append("file", fileToUpload, fileName);
+      formData.append("mediaType", stagedMediaType);
+      if (guestId) formData.append("guestId", guestId);
+      if (caption) formData.append("caption", caption);
+      if (durationField !== null) formData.append("duration", String(durationField));
+
+      setUploadStage("uploading");
+      setTotalBytes(fileToUpload.size);
+      setBytesUploaded(0);
+
+      const res = await sendWithProgress("POST", mediaUrl, formData);
+      finishWith(res.status, res.text);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "";
+      if (message === "aborted") return; // handleCancelUpload already reset the modal
       setUploadStage("error");
-      setUploadError("Network connection interrupted. Check your link and tap Retry.");
-    };
-
-    xhr.ontimeout = () => {
-      setUploadStage("error");
-      setUploadError("Upload timed out. Tap Retry to send again.");
-    };
-
-    xhr.open("POST", `/api/events/${encodeURIComponent(eventId)}/media`);
-    xhr.send(formData);
+      setUploadError(message || "Upload failed. Please try again.");
+    } finally {
+      xhrRef.current = null;
+    }
   };
 
   const handleCancelUpload = () => {

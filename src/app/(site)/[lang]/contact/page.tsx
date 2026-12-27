@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { dictionary } from "@/lib/dictionaries";
 import { EVENT_KINDS, type EventKind } from "@/lib/events";
-import { fill, isLocale, localeAlternates } from "@/lib/i18n";
+import { fill, isLocale } from "@/lib/i18n";
+import { pageMetadata } from "@/lib/seo";
 import {
   CONTACT,
   dialable,
@@ -18,11 +19,12 @@ export async function generateMetadata({ params }: LangParams): Promise<Metadata
   const { lang } = await params;
   if (!isLocale(lang)) return {};
   const d = dictionary(lang);
-  return {
+  return pageMetadata({
+    lang,
+    path: "/contact",
     title: d.contact.metaTitle,
     description: d.contact.metaDescription,
-    alternates: localeAlternates("/contact"),
-  };
+  });
 }
 
 export default async function ContactPage({ params }: LangParams) {

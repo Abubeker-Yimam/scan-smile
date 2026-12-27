@@ -40,8 +40,10 @@ export const am: Dictionary = {
   },
 
   home: {
-    metaTitle: "Scan & Smile — አንድ ስካን፣ የዘላለም ትዝታ",
-    metaDescription: "አንድ ስካን፣ የዘላለም ትዝታ።",
+    metaTitle: "ለሠርግና ለበዓላት የQR እንግዳ ካርዶች በአዲስ አበባ | Scan & Smile",
+    metaDescription:
+      "ለሠርግ፣ ለሽንገረናና ለምረቃ የግል QR ካርዶች። እያንዳንዱ እንግዳ ካርዱን ሲስካን ለእሱ ብቻ የተጻፈ ገጽ ይከፈታል።",
+    heroEyebrow: "የግል QR የእንግዳ ካርዶች · አዲስ አበባ",
 
     heroTop: "አንድ ስካን፣",
     heroEm: "የዘላለም",
@@ -129,32 +131,6 @@ export const am: Dictionary = {
       { value: "እርስዎ ያያሉ", body: "ማን መቼ ስካን እንዳደረገ፣ ምሽቱ በሚካሄድበት ጊዜ ከዳሽቦርዱ ላይ።" },
     ],
 
-    testimonialsHeading: "በአዲስ አበባ አስተናጋጆች የተወደደ",
-    testimonialsSub: "ለእንግዶች በተዘጋጁ የግል ካርዶች የማይረሱ የተደረጉ እውነተኛ በዓላት።",
-    testimonials: [
-      {
-        quote:
-          "የሠርጋችን እንግዶች እጅግ ተገርመው ነበር። ከተለመደው የጠረጴዛ ቁጥር ይልቅ እያንዳንዳቸው ስማቸውንና ከእኛ የተጻፈ የግል ማስታወሻ አገኙ። ምሽቱ ካለቀም በኋላ ካርዶቹን ለመታሰቢያ ይዘዋቸው ሄዱ።",
-        author: "ሐና እና ዮናስ",
-        event: "የሠርግ በዓል",
-        venue: "ስካይላይት ሆቴል፣ አዲስ አበባ",
-      },
-      {
-        quote:
-          "የጥበቡ ቀለማት ከሽንገረናችን ዲኮር ጋር ልክ እንደ ክሩ በትክክል ተስማሙ። የታተሙትን ካርዶች ሳንነካ በበዓሉ ዕለት ጠዋት የሰላምታ ቪዲዮውን ማስተካከል መቻላችን እጅግ አስደናቂ ነበር።",
-        author: "ሳራ እና መገርሳ",
-        event: "የሽንገረና ሥነ ሥርዓት",
-        venue: "ሼራተን አዲስ",
-      },
-      {
-        quote:
-          "የ250 እንግዶች ዝርዝር በሦስት ደቂቃ ውስጥ ገባ። 'ምን መተግበሪያ ልጫን?' ብሎ የጠየቀ አንድም ሰው አልነበረም — የስልካቸው ካሜራ ወዲያውኑ ገጻቸውን ከፈተላቸው።",
-        author: "ዶ/ር ዳዊት ዓለሙ",
-        event: "የምረቃ በዓል",
-        venue: "ቦሌ መድኃኔዓለም",
-      },
-    ],
-
     faqHeading: "ተደጋግመው የሚጠየቁ ጥያቄዎች",
     faqSub: "በጠረጴዛዎ ላይ ካርዶችን ከማስቀመጥዎ በፊት ማወቅ የሚፈልጓቸው ነገሮች ሁሉ።",
     faqs: [
@@ -184,7 +160,7 @@ export const am: Dictionary = {
   },
 
   howItWorks: {
-    metaTitle: "እንዴት እንደሚሠራ — Scan & Smile",
+    metaTitle: "የQR እንግዳ ካርዶች እንዴት እንደሚሠሩ — Scan & Smile",
     metaDescription:
       "ከበዓሉ ምዝገባ አንስቶ በእያንዳንዱ መቀመጫ ላይ እስከሚቀመጥ ካርድ ድረስ፦ እርስዎ የሚሞሉት፣ እኛ የምናትመው፣ እንግዶችዎም የሚያዩት።",
 
@@ -284,7 +260,7 @@ export const am: Dictionary = {
   },
 
   about: {
-    metaTitle: "ስለ እኛ — Scan & Smile",
+    metaTitle: "ስለ Scan & Smile — ከአዲስ አበባ የQR የበዓል ካርዶች",
     metaDescription:
       "የመቀመጫ ካርድ ለምን የሚቀመጥ ሊሆን እንደሚገባና ማን እንደሚሠራው። ለኢትዮጵያውያን በዓላት የተዘጋጁ የግል QR ካርዶች።",
 
@@ -328,7 +304,7 @@ export const am: Dictionary = {
   },
 
   contact: {
-    metaTitle: "ያግኙን — Scan & Smile",
+    metaTitle: "ለበዓልዎ የQR እንግዳ ካርዶችን ያዝዙ — Scan & Smile",
     metaDescription:
       "የበዓሉን ዓይነት፣ በግምት የሰዎችን ብዛትና ቀኑን ይንገሩን። ለእያንዳንዱ መልእክት ምላሽ እንሰጣለን።",
 

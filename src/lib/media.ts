@@ -29,3 +29,23 @@ export function formatEventDate(date: Date | null | undefined): string | null {
     timeZone: "UTC",
   }).format(date);
 }
+
+/**
+ * The fields of a guest-captured photo or clip that anyone at the event may see.
+ *
+ * Deliberately leaves out the uploader's code and id. A code opens that guest's
+ * own page (their name, message, photos, table), and this list is served to
+ * every guest at the event and to anyone holding the event's id.
+ */
+export const PUBLIC_MEDIA_SELECT = {
+  id: true,
+  eventId: true,
+  mediaType: true,
+  url: true,
+  caption: true,
+  mimeType: true,
+  fileSize: true,
+  duration: true,
+  createdAt: true,
+  guest: { select: { name: true, honorific: true, tableName: true } },
+} as const;

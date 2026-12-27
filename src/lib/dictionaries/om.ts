@@ -39,8 +39,10 @@ export const om: Dictionary = {
   },
 
   home: {
-    metaTitle: "Scan & Smile — Iskaanii tokko, yaadannoo bara baraa",
-    metaDescription: "Iskaanii tokko, yaadannoo bara baraa.",
+    metaTitle: "Kaardii Keessummaa QR Cidhaa fi Ayyaanaaf Finfinnee | Scan & Smile",
+    metaDescription:
+      "Kaardii QR dhuunfaa cidhaaf, Shengerenaaf fi eebbaaf Itoophiyaa keessatti. Keessummaan hundi kaardii isaa iskaanii gochuun fuula isaaf qofa barreeffame bana.",
+    heroEyebrow: "Kaardii keessummaa QR dhuunfaa · Finfinnee",
 
     heroTop: "Iskaanii tokko,",
     heroEm: "yaadannoo",
@@ -129,32 +131,6 @@ export const om: Dictionary = {
       { value: "Ati ni argita", body: "eenyu yoom akka iskaanii godhe, galgala sana keessa daashboordii irraa." },
     ],
 
-    testimonialsHeading: "Keessummeessitoota Finfinnee biratti kan jaallatame",
-    testimonialsSub: "Ayyaanota dhugaa kaardii keessummootaatiin yaadannoo bara baraa taasisan.",
-    testimonials: [
-      {
-        quote:
-          "Keessummoonni cidha keenyaa baay'ee dinqisiifatan. Lakkoofsa minjaalaa barame dhiisanii, hundi isaanii maqaa isaanii fi ergaa addaa nu irraa barreeffame argatan. Kaardicha akka yaadannootti mana fudhatanii galan.",
-        author: "Hannaa fi Yoonas",
-        event: "Ayyaana Cidhaa",
-        venue: "Hoteela Iskaaylaayit, Finfinnee",
-      },
-      {
-        quote:
-          "Halluun tibeb faaya Shengerena keenyaa waliin sirritti walsime. Kaardii maxxanfame osoo hin tuqin ganama ayyaanaa viidiyoo simannaa haaromsuun danda'amuun isaa dinqiidha.",
-        author: "Saaraa fi Megersaa",
-        event: "Sirna Shengerena",
-        venue: "Sheratan Finfinnee",
-      },
-      {
-        quote:
-          "Tarree keessummoota 250 daqiiqaa sadii keessatti galchine. Namni tokkollee 'aappii kam buufadhu?' jedhee hin gaafanne — kaameraan bilbila isaanii battalatti fuula isaanii bane.",
-        author: "Dr. Daawit Alamuu",
-        event: "Ayyaana Eebbaa",
-        venue: "Bolee Medhaaniyyealem",
-      },
-    ],
-
     faqHeading: "Gaaffilee yeroo baay'ee gaafataman",
     faqSub: "Waan minjaala irratti kaardii kaa'uun dura beekuu qabdan hunda.",
     faqs: [
@@ -184,7 +160,7 @@ export const om: Dictionary = {
   },
 
   howItWorks: {
-    metaTitle: "Akkamitti hojjeta — Scan & Smile",
+    metaTitle: "Kaardiin Keessummaa QR Akkamitti Hojjeta — Scan & Smile",
     metaDescription:
       "Ayyaana galmeessuu irraa hanga kaardii teessoo hunda irratti kaa'amuutti: waan ati guuttu, waan nuti maxxansinu, fi waan keessummoonni kee argan.",
 
@@ -284,7 +260,7 @@ export const om: Dictionary = {
   },
 
   about: {
-    metaTitle: "Waa'ee keenya — Scan & Smile",
+    metaTitle: "Waa'ee Scan & Smile — Kaardii Ayyaanaa QR Finfinnee Irraa",
     metaDescription:
       "Maaliif kaardiin teessoo kaaʼatamuu qabaachuu qaba, eenyus akka hojjetu. Ayyaanota Itoophiyaatiif kaardii QR dhuunfaa.",
 
@@ -329,7 +305,7 @@ export const om: Dictionary = {
   },
 
   contact: {
-    metaTitle: "Nu quunnamaa — Scan & Smile",
+    metaTitle: "Kaardii Keessummaa QR Ayyaana Keessaniif Ajajaa — Scan & Smile",
     metaDescription:
       "Gosa ayyaanaa, tilmaamaan nama meeqa fi yoom akka taʼe nutti himi. Ergaa hundaaf deebii kennina.",
 

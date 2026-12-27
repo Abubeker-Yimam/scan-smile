@@ -23,7 +23,21 @@ export type StorageDriver = {
   remove(key: string): Promise<void>;
   /** Public URL for an object already written by `put`. */
   urlFor(key: string): string;
+  /**
+   * A short-lived URL the browser can PUT one object to, bypassing the app.
+   * Only the s3 driver has one; the local driver writes through the server.
+   * The returned headers are part of the signature and must be sent as given.
+   */
+  presignPut?(
+    key: string,
+    contentType: string
+  ): Promise<{ url: string; headers: Record<string, string> }>;
+  /** Size and type of a stored object, or null when there is no such object. */
+  head?(key: string): Promise<{ size: number; contentType: string } | null>;
 };
+
+/** Cache policy for every stored object; see `put` below. */
+const OBJECT_CACHE_CONTROL = "public, max-age=31536000, immutable";
 
 const isVercel = Boolean(process.env.VERCEL);
 
@@ -100,9 +114,45 @@ function s3Driver(): StorageDriver {
           ContentType: contentType,
           // Keys carry a random component and content never changes under a
           // key, so anything that fetches one can hold it forever.
-          CacheControl: "public, max-age=31536000, immutable",
+          CacheControl: OBJECT_CACHE_CONTROL,
         })
       );
+    },
+    async presignPut(key, contentType) {
+      const [{ PutObjectCommand }, { getSignedUrl }] = await Promise.all([
+        import("@aws-sdk/client-s3"),
+        import("@aws-sdk/s3-request-presigner"),
+      ]);
+      const url = await getSignedUrl(
+        await client(),
+        new PutObjectCommand({
+          Bucket: bucket,
+          Key: key,
+          ContentType: contentType,
+          CacheControl: OBJECT_CACHE_CONTROL,
+        }),
+        // Long enough for a 25-50MB clip over venue wifi, short enough that a
+        // leaked URL is useless by the end of the evening.
+        { expiresIn: 15 * 60 }
+      );
+      return {
+        url,
+        headers: { "Content-Type": contentType, "Cache-Control": OBJECT_CACHE_CONTROL },
+      };
+    },
+    async head(key) {
+      const { HeadObjectCommand } = await import("@aws-sdk/client-s3");
+      try {
+        const out = await (await client()).send(
+          new HeadObjectCommand({ Bucket: bucket, Key: key })
+        );
+        return { size: out.ContentLength ?? 0, contentType: out.ContentType ?? "" };
+      } catch (error) {
+        const status = (error as { $metadata?: { httpStatusCode?: number } }).$metadata
+          ?.httpStatusCode;
+        if (status === 404 || (error as Error).name === "NotFound") return null;
+        throw error;
+      }
     },
     async remove(key) {
       const { DeleteObjectCommand } = await import("@aws-sdk/client-s3");

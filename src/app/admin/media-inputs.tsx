@@ -28,7 +28,7 @@ import {
 
 type Status =
   | { kind: "idle" }
-  | { kind: "working" }
+  | { kind: "working"; note?: string }
   | { kind: "ready"; note: string }
   | { kind: "error"; message: string };
 
@@ -91,7 +91,7 @@ function Message({ status }: { status: Status }) {
       role={status.kind === "error" ? "alert" : "status"}
       className={`mt-1.5 block font-body text-xs ${tone}`}
     >
-      {status.kind === "working" && "Preparing the photo…"}
+      {status.kind === "working" && (status.note ?? "Preparing the photo…")}
       {status.kind === "ready" && status.note}
       {status.kind === "error" && status.message}
     </span>
@@ -178,6 +178,16 @@ export function ImageInput({
   );
 }
 
+/**
+ * A host's video for one guest.
+ *
+ * On S3 storage the clip is uploaded the moment it is picked, straight to the
+ * bucket on a presigned URL, because Vercel cuts off any request to the app at
+ * 4.5MB and a minute of phone video is ten times that. The form then carries
+ * only `<name>Key` and `<name>Token`, which `updateGuest` checks in storage.
+ * While the upload runs, the field reports itself invalid so the form cannot
+ * be saved half-way. With local storage the file is posted with the form.
+ */
 export function VideoInput({
   name,
   className,
@@ -188,11 +198,18 @@ export function VideoInput({
   hint?: string;
 }) {
   const input = useRef<HTMLInputElement>(null);
+  const xhr = useRef<XMLHttpRequest | null>(null);
   const [status, setStatus] = useState<Status>({ kind: "idle" });
+  const [direct, setDirect] = useState<{ key: string; token: string } | null>(null);
 
-  function onChange() {
+  useEffect(() => () => xhr.current?.abort(), []);
+
+  async function onChange() {
     const element = input.current;
     const file = element?.files?.[0];
+    xhr.current?.abort();
+    setDirect(null);
+    element?.setCustomValidity("");
     if (!element || !file) return setStatus({ kind: "idle" });
 
     // Video cannot be compressed in the browser, so an oversized clip is a
@@ -208,7 +225,72 @@ export function VideoInput({
       });
     }
 
-    setStatus({ kind: "ready", note: `${file.name} · ${formatBytes(file.size)}` });
+    const fail = (message: string) => {
+      element.setCustomValidity("");
+      element.value = "";
+      setStatus({ kind: "error", message });
+    };
+
+    element.setCustomValidity("This video is still uploading.");
+    setStatus({ kind: "working", note: "Preparing the upload…" });
+
+    const contentType = (file.type || "").split(";")[0].trim().toLowerCase();
+    let issued: {
+      ok?: boolean;
+      error?: string;
+      strategy?: string;
+      uploadUrl?: string;
+      headers?: Record<string, string>;
+      key?: string;
+      token?: string;
+    } | null = null;
+    try {
+      const res = await fetch("/api/admin/uploads/video", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ contentType, size: file.size }),
+      });
+      issued = await res.json().catch(() => null);
+      if (!res.ok || !issued?.ok) return fail(issued?.error || "Could not prepare the upload.");
+    } catch {
+      return fail("Could not reach the server. Check the connection and pick the file again.");
+    }
+
+    if (issued.strategy !== "presigned-put" || !issued.uploadUrl || !issued.key || !issued.token) {
+      // Local storage: the file goes up with the form, as it always did.
+      element.setCustomValidity("");
+      return setStatus({ kind: "ready", note: `${file.name} · ${formatBytes(file.size)}` });
+    }
+
+    const { uploadUrl, key, token, headers = {} } = issued;
+    const request = new XMLHttpRequest();
+    xhr.current = request;
+    request.upload.onprogress = (event) => {
+      if (!event.lengthComputable) return;
+      const percent = Math.round((event.loaded / event.total) * 100);
+      setStatus({ kind: "working", note: `Uploading ${file.name} · ${percent}%` });
+    };
+    request.onload = () => {
+      xhr.current = null;
+      if (request.status < 200 || request.status >= 300) {
+        return fail(`Storage refused the upload (${request.status}). Pick the file again.`);
+      }
+      // The bytes are in storage; the form must not send them a second time.
+      element.value = "";
+      element.setCustomValidity("");
+      setDirect({ key, token });
+      setStatus({
+        kind: "ready",
+        note: `${file.name} · ${formatBytes(file.size)} uploaded — save to attach it.`,
+      });
+    };
+    request.onerror = () => {
+      xhr.current = null;
+      fail("The upload was interrupted. Check the connection and pick the file again.");
+    };
+    request.open("PUT", uploadUrl);
+    for (const [header, value] of Object.entries(headers)) request.setRequestHeader(header, value);
+    request.send(file);
   }
 
   return (
@@ -221,6 +303,12 @@ export function VideoInput({
         onChange={onChange}
         className={className}
       />
+      {direct && (
+        <>
+          <input type="hidden" name={`${name}Key`} value={direct.key} />
+          <input type="hidden" name={`${name}Token`} value={direct.token} />
+        </>
+      )}
       {hint && status.kind === "idle" && (
         <span className="mt-1.5 block font-body text-xs text-ash">{hint}</span>
       )}

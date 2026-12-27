@@ -42,8 +42,13 @@ export const en = {
   },
 
   home: {
-    metaTitle: "Scan & Smile",
-    metaDescription: "One scan, a lifetime of memories.",
+    // Search titles and descriptions lead with what people type — "QR",
+    // "wedding", "Addis Ababa" — and end with the brand. Google shows about
+    // 60 characters of a title and 155 of a description.
+    metaTitle: "QR Wedding & Event Guest Cards in Addis Ababa | Scan & Smile",
+    metaDescription:
+      "Personal QR place cards for weddings, Shengerena and graduations in Ethiopia. Each guest scans their card and opens a page written just for them.",
+    heroEyebrow: "Personal QR guest cards · Addis Ababa",
 
     heroTop: "One scan,",
     heroEm: "a lifetime",
@@ -137,32 +142,6 @@ export const en = {
       { value: "You see", body: "who scanned and when, from the dashboard, while the evening is happening." }
     ),
 
-    testimonialsHeading: "Loved by hosts across Addis Ababa",
-    testimonialsSub: "Real celebrations made unforgettable with personalized guest cards.",
-    testimonials: tuple(
-      {
-        quote:
-          "Our wedding guests were blown away. Instead of generic table numbers, everyone found their names and a personal note from us. People kept the cards as souvenirs long after the night ended.",
-        author: "Hanna & Yonas",
-        event: "Wedding Celebration",
-        venue: "Skylight Hotel, Addis Ababa",
-      },
-      {
-        quote:
-          "The woven tibeb colors matched our Shengerena decor to the exact thread. Being able to update our welcome video the morning of the event without touching the printed cards was pure magic.",
-        author: "Sara & Megersa",
-        event: "Shengerena Ceremony",
-        venue: "Sheraton Addis",
-      },
-      {
-        quote:
-          "Pasting our 250-guest spreadsheet took under three minutes. Not a single person asked 'what app do I install?' — their normal phone camera opened their seat greeting instantly.",
-        author: "Dr. Dawit Alemu",
-        event: "Graduation Celebration",
-        venue: "Bole Medhanialem",
-      }
-    ),
-
     faqHeading: "Frequently asked questions",
     faqSub: "Everything you need to know about setting up cards for your day.",
     faqs: tuple(
@@ -192,7 +171,7 @@ export const en = {
   },
 
   howItWorks: {
-    metaTitle: "How it works — Scan & Smile",
+    metaTitle: "How QR Guest Cards Work — Scan & Smile",
     metaDescription:
       "From booking the event to a card at every place setting: what you fill in, what we print, and what your guests see.",
 
@@ -292,7 +271,7 @@ export const en = {
   },
 
   about: {
-    metaTitle: "About us — Scan & Smile",
+    metaTitle: "About Scan & Smile — QR Event Cards from Addis Ababa",
     metaDescription:
       "Why a place card should be worth keeping, and who makes them. Personal QR cards for Ethiopian celebrations.",
 
@@ -337,7 +316,7 @@ export const en = {
   },
 
   contact: {
-    metaTitle: "Contact us — Scan & Smile",
+    metaTitle: "Book QR Guest Cards for Your Event — Scan & Smile",
     metaDescription:
       "Tell us the occasion, roughly how many people and when. We answer every message.",
 

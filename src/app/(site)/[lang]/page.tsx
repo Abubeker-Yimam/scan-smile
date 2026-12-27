@@ -2,8 +2,11 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { dictionary } from "@/lib/dictionaries";
+import { DEMO_CODE } from "@/lib/codes";
 import { db } from "@/lib/db";
-import { isLocale, localeAlternates } from "@/lib/i18n";
+import { isLocale } from "@/lib/i18n";
+import { faqJsonLd, pageMetadata } from "@/lib/seo";
+import { JsonLd } from "@/components/json-ld";
 import { CONTACT, telegramUrl } from "@/lib/site";
 import { SampleCard } from "./sample-card";
 import { FaqAccordion } from "./faq-accordion";
@@ -11,32 +14,16 @@ import type { LangParams } from "./layout";
 
 export const dynamic = "force-dynamic";
 
-const DEMO_CODE = "DEMO247";
-
 export async function generateMetadata({ params }: LangParams): Promise<Metadata> {
   const { lang } = await params;
   if (!isLocale(lang)) return {};
   const d = dictionary(lang);
-  const title = `${d.home.metaTitle} — ${d.home.metaDescription}`;
-  const description = d.home.heroBody;
-
-  return {
-    title,
-    description,
-    alternates: localeAlternates(""),
-    openGraph: {
-      title,
-      description,
-      locale: lang,
-      type: "website",
-      siteName: "Scan & Smile",
-    },
-    twitter: {
-      card: "summary_large_image",
-      title,
-      description,
-    },
-  };
+  return pageMetadata({
+    lang,
+    path: "",
+    title: d.home.metaTitle,
+    description: d.home.metaDescription,
+  });
 }
 
 /**
@@ -65,10 +52,16 @@ export default async function HomePage({ params }: LangParams) {
 
   return (
     <main>
+      <JsonLd data={faqJsonLd(d.home.faqs)} />
       <div className="mx-auto max-w-[64rem] px-5 py-10 sm:px-6 sm:py-20">
         {/* Hero section */}
         <section className="grid items-center gap-10 sm:gap-12 lg:grid-cols-[1.15fr_1fr]">
           <div>
+            {/* Says in plain words what the headline says in poetry — and puts
+                the words people search for on the page itself. */}
+            <p className="mb-6 font-mono text-[0.68rem] tracking-[0.22em] text-gold uppercase">
+              {d.home.heroEyebrow}
+            </p>
             <h1
               className="font-display font-black tracking-tight"
               style={{ fontSize: "clamp(2.75rem, 8vw, 5rem)", lineHeight: "0.95" }}
@@ -179,37 +172,6 @@ export default async function HomePage({ params }: LangParams) {
                 </div>
               ))}
             </dl>
-          </div>
-        </section>
-
-        {/* Testimonials / Social Proof */}
-        <section className="mt-16 border-t border-cotton/10 pt-12 sm:mt-32 sm:pt-16">
-          <div className="max-w-[36rem]">
-            <h2 className="font-display text-3xl font-bold tracking-tight sm:text-4xl">
-              {d.home.testimonialsHeading}
-            </h2>
-            <p className="mt-3 font-body text-cotton/70">{d.home.testimonialsSub}</p>
-          </div>
-          <div className="mt-10 grid gap-6 md:grid-cols-3">
-            {d.home.testimonials.map((t, idx) => (
-              <div
-                key={idx}
-                className="relative flex flex-col justify-between border border-cotton/15 bg-ink-2/60 p-6 backdrop-blur-sm sm:p-7"
-              >
-                <div>
-                  <div className="tibeb h-1.5 w-12" aria-hidden="true" />
-                  <p className="mt-5 font-body text-sm leading-relaxed text-cotton/80">
-                    &ldquo;{t.quote}&rdquo;
-                  </p>
-                </div>
-                <div className="mt-6 border-t border-cotton/10 pt-4">
-                  <p className="font-display font-bold text-cotton">{t.author}</p>
-                  <p className="mt-0.5 font-mono text-[0.62rem] tracking-[0.14em] text-gold uppercase">
-                    {t.event} · {t.venue}
-                  </p>
-                </div>
-              </div>
-            ))}
           </div>
         </section>
 

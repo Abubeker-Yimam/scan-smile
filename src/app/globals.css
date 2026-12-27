@@ -12,9 +12,11 @@
   --color-ash: #6b6156;
   --color-gold: #c79a3f;
 
-  --font-display: "Fraunces", "Noto Serif Ethiopic", Georgia, serif;
-  --font-body: "Karla", "Noto Sans Ethiopic", ui-sans-serif, system-ui, sans-serif;
-  --font-mono: "IBM Plex Mono", "Noto Sans Ethiopic", ui-monospace, monospace;
+  /* The variables are set on <html> by next/font in src/app/layout.tsx. */
+  --font-display: var(--font-fraunces), var(--font-noto-serif-ethiopic), Georgia, serif;
+  --font-body: var(--font-karla), var(--font-noto-sans-ethiopic), ui-sans-serif, system-ui,
+    sans-serif;
+  --font-mono: var(--font-plex-mono), var(--font-noto-sans-ethiopic), ui-monospace, monospace;
 }
 
 html {

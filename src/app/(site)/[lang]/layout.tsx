@@ -10,6 +10,8 @@ import {
   telegramUrl,
   tiktokUrl,
 } from "@/lib/site";
+import { JsonLd } from "@/components/json-ld";
+import { businessJsonLd } from "@/lib/seo";
 import { LanguageToggle } from "./language-toggle";
 import { SiteNav } from "./nav";
 
@@ -44,6 +46,7 @@ export default async function SiteLayout({
 
   return (
     <div className="flex min-h-dvh flex-col bg-ink text-cotton">
+      <JsonLd data={businessJsonLd(lang, d.home.metaDescription)} />
       <header className="border-b border-cotton/10">
         {/* On a phone this is two rows — the name, the dashboard and the
             language you read it in, then the page links underneath. Four
@@ -58,16 +61,12 @@ export default async function SiteLayout({
             navLabel={d.nav.label}
             className="order-last w-full sm:order-none sm:w-auto"
           />
-          {/* The language sits furthest right, past the dashboard link: it is
-              the control a visitor looks for in the corner, and the one they
-              need before they can read anything else on the page. */}
+          {/* The language sits furthest right: it is the control a visitor
+              looks for in the corner, and the one they need before they can
+              read anything else on the page. The dashboard link lives in the
+              footer only — the header is for customers, and a login they
+              cannot use is a dead end at the top of every page. */}
           <div className="ml-auto flex items-center gap-5 sm:gap-6">
-            <Link
-              href="/admin"
-              className="font-mono text-[0.62rem] tracking-[0.18em] text-cotton/60 uppercase underline underline-offset-4 hover:text-gold"
-            >
-              {d.nav.dashboard}
-            </Link>
             <LanguageToggle current={lang} label={d.nav.languageLabel} />
           </div>
         </div>
@@ -75,7 +74,9 @@ export default async function SiteLayout({
 
       <div className="flex-1">{children}</div>
 
-      <footer className="mt-24 border-t border-cotton/10">
+      {/* No top margin: every page's <main> already ends in its own bottom
+          padding, and the two stacked left a screen-height gap on desktop. */}
+      <footer className="border-t border-cotton/10">
         <div className="mx-auto grid max-w-[64rem] gap-10 px-5 py-10 sm:grid-cols-[1.2fr_1fr_1fr] sm:px-6 sm:py-12">
           <div>
             <p className="font-display text-lg font-bold tracking-tight">Scan &amp; Smile</p>

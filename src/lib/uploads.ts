@@ -25,13 +25,14 @@ const IMAGE_TYPES = new Set([
   "image/heif",
 ]);
 
-const VIDEO_TYPES: Record<string, string> = {
+export const VIDEO_TYPES: Record<string, string> = {
   "video/mp4": ".mp4",
   "video/quicktime": ".mov",
   "video/webm": ".webm",
 };
 
-function key(extension: string): string {
+/** A fresh storage key in the one shape `keyFromUrl` will recognise as ours. */
+export function key(extension: string): string {
   return `${Date.now().toString(36)}-${randomBytes(5).toString("hex")}${extension}`;
 }
 
@@ -207,11 +208,14 @@ export async function saveGuestMedia(file: FormDataEntryValue | null): Promise<S
     );
   }
 
+  // Only the types a phone camera actually produces. Anything else — an SVG, a
+  // "video/x-whatever" — would otherwise be stored and served under the type
+  // the client claimed, and the client is the one party here we cannot trust.
   const rawType = (file.type || "").toLowerCase().split(";")[0].trim();
-  const isImage = IMAGE_TYPES.has(rawType) || rawType.startsWith("image/");
-  const isVideo = Boolean(VIDEO_TYPES[rawType]) || rawType.startsWith("video/");
+  const isImage = IMAGE_TYPES.has(rawType);
+  const videoExtension = VIDEO_TYPES[rawType];
 
-  if (!isImage && !isVideo) {
+  if (!isImage && !videoExtension) {
     throw new UploadError(
       `${file.name} is not a supported format. Please upload a photo (JPG, PNG, WebP, HEIC) or short video (MP4, WebM, MOV).`
     );
@@ -219,66 +223,50 @@ export async function saveGuestMedia(file: FormDataEntryValue | null): Promise<S
 
   if (isImage) {
     const input = Buffer.from(await file.arrayBuffer());
-    let output: Buffer = input;
-    let mimeType = "image/webp";
-    let extension = ".webp";
 
+    // Every photo is decoded and re-encoded, never stored as sent. A file sharp
+    // cannot read is not a photograph, whatever its type says, so it is refused
+    // rather than passed through untouched.
+    let output: Buffer;
     try {
-      const image = sharp(input, { limitInputPixels: IMAGE_MAX_PIXELS, failOn: "none" });
-      const metadata = await image.metadata().catch(() => null);
-
-      if (metadata && metadata.width && metadata.height) {
-        output = await image
-          .rotate()
-          .resize({
-            width: GUEST_MEDIA_IMAGE_MAX_EDGE,
-            height: GUEST_MEDIA_IMAGE_MAX_EDGE,
-            fit: "inside",
-            withoutEnlargement: true,
-          })
-          .webp({ quality: GUEST_MEDIA_IMAGE_QUALITY })
-          .toBuffer();
-      } else {
-        // Fallback to original buffer
-        mimeType = rawType || "image/jpeg";
-        extension = rawType.includes("png") ? ".png" : rawType.includes("webp") ? ".webp" : ".jpg";
-      }
-    } catch (sharpError) {
-      console.warn("Sharp re-encoding warning, saving original buffer:", sharpError);
-      mimeType = rawType || "image/jpeg";
-      extension = rawType.includes("png") ? ".png" : rawType.includes("webp") ? ".webp" : ".jpg";
-      output = input;
+      const image = sharp(input, { limitInputPixels: IMAGE_MAX_PIXELS, failOn: "error" });
+      const { width, height } = await image.metadata();
+      if (!width || !height) throw new Error("no dimensions");
+      output = await image
+        .rotate()
+        .resize({
+          width: GUEST_MEDIA_IMAGE_MAX_EDGE,
+          height: GUEST_MEDIA_IMAGE_MAX_EDGE,
+          fit: "inside",
+          withoutEnlargement: true,
+        })
+        .webp({ quality: GUEST_MEDIA_IMAGE_QUALITY })
+        .toBuffer();
+    } catch {
+      throw new UploadError(
+        `${file.name} could not be read as a photo. If it came from an iPhone, ` +
+          `share it as JPEG from Photos and try again.`
+      );
     }
 
-    const name = key(extension);
-    await storage().put(name, output, mimeType);
+    const name = key(".webp");
+    await storage().put(name, output, "image/webp");
     return {
       url: storage().urlFor(name),
       mediaType: "photo",
-      mimeType,
+      mimeType: "image/webp",
       fileSize: output.length,
     };
   }
 
-  // Handle Video
-  let extension = VIDEO_TYPES[rawType];
-  if (!extension) {
-    if (rawType === "video/webm") extension = ".webm";
-    else if (rawType === "video/quicktime") extension = ".mov";
-    else extension = ".mp4";
-  }
-
   const output = Buffer.from(await file.arrayBuffer());
-  const name = key(extension);
-  const mime = rawType || (extension === ".webm" ? "video/webm" : extension === ".mov" ? "video/quicktime" : "video/mp4");
-
-  await storage().put(name, output, mime);
+  const name = key(videoExtension);
+  await storage().put(name, output, rawType);
 
   return {
     url: storage().urlFor(name),
     mediaType: "video",
-    mimeType: mime,
+    mimeType: rawType,
     fileSize: output.length,
   };
 }
-

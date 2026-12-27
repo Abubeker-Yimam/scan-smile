@@ -1,9 +1,10 @@
 import { cache } from "react";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { DEMO_CODE } from "@/lib/codes";
 import { db } from "@/lib/db";
 import { eventTheme, threadVars } from "@/lib/events";
-import { formatEventDate, resolveVideo } from "@/lib/media";
+import { PUBLIC_MEDIA_SELECT, formatEventDate, resolveVideo } from "@/lib/media";
 import { GuestPhotoGallery } from "@/components/guest/guest-photo-gallery";
 import { GuestVideoSection } from "@/components/guest/guest-video-section";
 import { GuestMediaSection } from "./guest-media-section";
@@ -52,18 +53,24 @@ export default async function GuestPage({ params }: Params) {
   // table with their phone out, and their message matters more than the tally —
   // so a counter that fails to write is logged and stepped over, never a reason
   // to show an error page to someone who scanned a card correctly.
-  const now = new Date();
-  try {
-    await db.guest.update({
-      where: { id: guest.id },
-      data: {
-        scanCount: { increment: 1 },
-        lastScannedAt: now,
-        ...(guest.firstScannedAt ? {} : { firstScannedAt: now }),
-      },
-    });
-  } catch (error) {
-    console.error(`Could not record the scan for ${guest.code}:`, error);
+  //
+  // The homepage sample is scanned by every curious visitor, so it is not
+  // counted at all — those numbers would only be noise.
+  const isDemo = guest.code === DEMO_CODE;
+  if (!isDemo) {
+    const now = new Date();
+    try {
+      await db.guest.update({
+        where: { id: guest.id },
+        data: {
+          scanCount: { increment: 1 },
+          lastScannedAt: now,
+          ...(guest.firstScannedAt ? {} : { firstScannedAt: now }),
+        },
+      });
+    } catch (error) {
+      console.error(`Could not record the scan for ${guest.code}:`, error);
+    }
   }
 
   const { event } = guest;
@@ -100,16 +107,7 @@ export default async function GuestPage({ params }: Params) {
   const initialMediaRaw = await db.eventMedia
     .findMany({
       where: { eventId: guest.eventId },
-      include: {
-        guest: {
-          select: {
-            name: true,
-            honorific: true,
-            code: true,
-            tableName: true,
-          },
-        },
-      },
+      select: PUBLIC_MEDIA_SELECT,
       orderBy: { createdAt: "desc" },
       take: 12,
     })
@@ -244,14 +242,26 @@ export default async function GuestPage({ params }: Params) {
             </>
           )}
 
-          <GuestMediaSection
-            eventId={event.id}
-            guestId={guest.id}
-            guestName={guest.name}
-            hostNames={event.hostNames}
-            initialMedia={initialMedia}
-            themeStyle={threadVars(event)}
-          />
+          {isDemo ? (
+            <section className="mt-12 border-t border-cotton-3 pt-9">
+              <p className="font-mono text-[0.65rem] tracking-[0.2em] text-ash uppercase">
+                Celebration Moments
+              </p>
+              <p className="mt-2 font-body text-sm text-ash">
+                This is a sample page. At a real event, guests can share photos and short video
+                clips with the hosts from here.
+              </p>
+            </section>
+          ) : (
+            <GuestMediaSection
+              eventId={event.id}
+              guestId={guest.id}
+              guestName={guest.name}
+              hostNames={event.hostNames}
+              initialMedia={initialMedia}
+              themeStyle={threadVars(event)}
+            />
+          )}
         </div>
 
         <div className="tibeb h-4" aria-hidden="true" />

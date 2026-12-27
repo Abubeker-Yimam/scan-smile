@@ -1,4 +1,5 @@
-import { NextResponse } from "next/server";
+import { NextResponse, type NextRequest } from "next/server";
+import { isAdminRequest } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { deleteUpload } from "@/lib/uploads";
 
@@ -7,11 +8,18 @@ export const dynamic = "force-dynamic";
 /**
  * DELETE /api/events/[id]/media/[mediaId]
  * Removes an uploaded media entry and deletes its file from storage.
+ *
+ * Hosts only. Every guest page knows its event's id and the feed lists every
+ * media id, so without this check any guest could empty the album.
  */
 export async function DELETE(
-  _request: Request,
+  request: NextRequest,
   { params }: { params: Promise<{ id: string; mediaId: string }> }
 ) {
+  if (!(await isAdminRequest(request))) {
+    return NextResponse.json({ error: "Sign in to the dashboard to remove media." }, { status: 401 });
+  }
+
   const { id: eventId, mediaId } = await params;
 
   try {

@@ -1,14 +1,20 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
-import { storage } from "@/lib/storage";
+import { DEMO_REFUSAL, isDemoEvent } from "@/lib/demo";
+import { issueVideoUpload } from "@/lib/direct-upload";
+import { GUEST_MEDIA_MAX_BYTES } from "@/lib/upload-limits";
+import { UploadError } from "@/lib/uploads";
 
 export const dynamic = "force-dynamic";
 
 /**
  * POST /api/events/[id]/media/signed-url
- * Returns secure upload destination instructions.
- * If cloud object storage with presigning is active, provides presigned parameters;
- * otherwise directs client to the authenticated multipart endpoint.
+ * Body: { contentType, size }
+ *
+ * Issues a presigned PUT so a guest's video goes straight to storage rather
+ * than through a function capped at 4.5MB. With local storage it answers
+ * `direct-multipart`, and the client posts the file to /media as before.
+ * See `src/lib/direct-upload.ts`.
  */
 export async function POST(
   request: Request,
@@ -17,32 +23,32 @@ export async function POST(
   const { id: eventId } = await params;
 
   try {
-    const event = await db.event.findUnique({
-      where: { id: eventId },
-      select: { id: true },
-    });
-
+    const event = await db.event.findUnique({ where: { id: eventId }, select: { id: true } });
     if (!event) {
       return NextResponse.json({ error: "Event not found." }, { status: 404 });
     }
+    if (await isDemoEvent(eventId)) {
+      return NextResponse.json(DEMO_REFUSAL, { status: 403 });
+    }
 
-    const currentDriver = storage().name;
-    const directUploadEndpoint = `/api/events/${eventId}/media`;
+    const body = (await request.json().catch(() => null)) as {
+      contentType?: unknown;
+      size?: unknown;
+    } | null;
 
-    // When running with local driver or standard storage proxy
-    return NextResponse.json({
-      ok: true,
-      strategy: currentDriver === "s3" ? "cloud-multipart" : "direct-multipart",
-      directUploadEndpoint,
-      storageDriver: currentDriver,
-      maxSizeBytes: 25 * 1024 * 1024,
-      allowedMimePrefixes: ["image/", "video/"],
-    });
-  } catch (error) {
-    console.error("Signed URL endpoint error:", error);
-    return NextResponse.json(
-      { error: "Could not negotiate upload route." },
-      { status: 500 }
+    const issued = await issueVideoUpload(
+      { kind: "event", eventId },
+      String(body?.contentType ?? ""),
+      Number(body?.size),
+      GUEST_MEDIA_MAX_BYTES
     );
+
+    return NextResponse.json({ ok: true, ...issued });
+  } catch (error) {
+    if (error instanceof UploadError) {
+      return NextResponse.json({ error: error.message }, { status: 400 });
+    }
+    console.error("Signed URL endpoint error:", error);
+    return NextResponse.json({ error: "Could not prepare the upload." }, { status: 500 });
   }
 }
